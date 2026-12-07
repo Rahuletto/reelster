@@ -117,3 +117,9 @@ Chosen shape (additive): Vite builds the Solid SPA to `dist/client`; Nitro (`clo
 
 - `app.config.ts`, `src/app.tsx`, `src/entry-client.tsx`, `src/entry-server.tsx`, `src/global.d.ts`, `src/routes/**` remain untouched and are **legacy** under the new plain-Vite Workers build. The new client entry is `src/workers-entry.tsx` (explicit `Router`/`Route`), and the new backend handler is `server/api/reels.post.ts`.
 - Original `dev`, `build`, `start` scripts (Vinxi) are preserved verbatim; new parallel scripts are `dev:workers`, `build:workers`, `preview:workers`, `deploy:workers`, `typecheck:workers`.
+
+## Pull request
+
+- Branch: `feat/cloudflare-workers` (commit `e5074d1` + docs-only PR-URL follow-up).
+- PR: https://github.com/Rahuletto/reelster/pull/1 — base `main`, open, **not merged**.
+- No Cloudflare deploy and no Vercel changes were made locally; CI deploy remains pending manual credential setup.
