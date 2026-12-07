@@ -123,3 +123,31 @@ Chosen shape (additive): Vite builds the Solid SPA to `dist/client`; Nitro (`clo
 - Branch: `feat/cloudflare-workers` (commit `e5074d1` + docs-only PR-URL follow-up).
 - PR: https://github.com/Rahuletto/reelster/pull/1 — base `main`, open, **not merged**.
 - No Cloudflare deploy and no Vercel changes were made locally; CI deploy remains pending manual credential setup.
+
+## Runtime blocker fix (Workers actually starts)
+
+Verdict: the previously blocked Worker now starts under `wrangler dev --local` and serves the SPA, SPA fallback, and the real `/api/reels` backend with structured JSON errors; no Cloudflare deploy was performed.
+
+### Root cause found
+- Review evidence: `nitropack` 2.9.7's `cloudflare_module` entry imported `__STATIC_CONTENT_MANIFEST`, a module Wrangler only synthesizes for legacy Workers Sites, never for the modern `assets` binding. Startup died with `Module not found: file:///bundle/__STATIC_CONTENT_MANIFEST`.
+- Confirmed locally before patching: `node_modules/nitropack/dist/nitro.mjs:3135` declared the external and `node_modules/nitropack/dist/runtime/entries/cloudflare-module.mjs:7` imported it.
+- A second cause appeared after upgrading alone: in Nitro 2.14.0 the preset name `cloudflare_module` kebab-cases to `cloudflare-module`, which also matches the legacy preset alias. Without a Nitro `compatibilityDate`, resolver sorting picks `cloudflare-module-legacy` (no minimum date) over the modern preset (requires >= 2024-09-19). Build then failed with `Cannot resolve "__STATIC_CONTENT_MANIFEST" ... externals are not allowed!`.
+
+### Additive changes
+- `package.json`: pinned `nitropack` from `2.9.7` to `2.14.0` (current stable). `bun.lockb` regenerated. All original `dev`/`build`/`start` scripts and legacy SolidStart/Vinxi sources unchanged.
+- `nitro.config.ts`: added `compatibilityDate: "2026-12-07"` (matches `wrangler.jsonc`) so the modern `cloudflare-module` preset is selected; removed only the stale `__STATIC_CONTENT_MANIFEST` entry from `rollupConfig.external` and documented why. `node:async_hooks` remains external, and `publicAssets`/`srcDir` are unchanged.
+- `.gitignore`: added `.wrangler` (local Wrangler state only).
+- `.github/workflows/ci-workers.yml` (new): `pull_request` (main) + `workflow_dispatch` gate running typecheck, build, wrangler dry-run, and a `wrangler dev --local` smoke with HTTP assertions. No secrets. The existing main-only `deploy-workers.yml` is untouched.
+
+### Verification (all local, no deploy, no Vercel, no secrets printed)
+- Docs consulted first: Nitro Cloudflare provider guide (`nitro.build/deploy/providers/cloudflare`, preset `cloudflare_module`, zero-config Workers build, `env.ASSETS`) and Cloudflare Workers static-assets binding guide (`run_worker_first` route array, `binding: ASSETS`, `not_found_handling: "single-page-application"`). Confirmed `__STATIC_CONTENT_MANIFEST` belongs only to Nitro's separate legacy preset; the modern `assets` binding does not synthesize it.
+- `BUN_INSTALL_CACHE_DIR=/mnt/buoy/marban/.cache/notelm/bun-cache bun install` -> exit 0; `+ nitropack@2.14.0`, 234 packages, lockfile saved. (Cache-dir env from the known tmpfs-quota workaround; no symlink needed.)
+- `bun run typecheck:workers` -> exit 0 (before and after the fix).
+- `bun run build:workers` -> first attempt after version bump alone: exit 1 (legacy preset selected, manifest unresolvable); after adding `compatibilityDate`: exit 0, log `Building Nitro Server (preset: cloudflare-module, compatibility date: 2026-12-07)`, no `__STATIC_CONTENT_MANIFEST` in `.output/` or `dist/`.
+- `wrangler deploy --dry-run --outdir /tmp/opencode/reelster-fix-dryrun` -> exit 0; 6 files from `.output/public`, `env.ASSETS` binding, `--dry-run: exiting now.`
+- `wrangler dev --local --port 8793 --persist-to /tmp/opencode/reelster-fix-wrangler-state` -> started cleanly (`Ready on http://localhost:8793`), no manifest error.
+- `GET /` -> 200 with SPA HTML (`<div id="root">`); `GET /some/deep/route` -> 200 SPA fallback; `POST /api/reels` with `{}` and with a non-Instagram URL -> 400 `{"error":"Invalid Instagram URL"}`; `GET /api/reels` and `PUT /api/reels` -> 405 JSON method error. Worker stayed alive throughout.
+- The exact bash body of the new CI smoke step was extracted from the workflow and run locally -> exit 0 with the same four statuses.
+
+### Remaining blockers
+- None found for the Workers runtime path. Merge-time credential setup for the separate main-only deploy workflow is still a manual repo-owner task; the PR gate needs no secrets.

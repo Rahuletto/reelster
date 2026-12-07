@@ -3,6 +3,7 @@ dist
 .solid
 .output
 .nitro
+.wrangler
 .vercel
 .netlify
 .vinxi
