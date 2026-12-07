@@ -1,0 +1,3 @@
+# Copy to .dev.vars for local `wrangler dev` if you add bindings/secrets later.
+# reelster's Worker backend needs no environment variables or secrets today:
+# the only binding is the automatically configured ASSETS binding in wrangler.jsonc.

@@ -4,7 +4,12 @@
   "scripts": {
     "dev": "vinxi dev",
     "build": "vinxi build",
-    "start": "vinxi start"
+    "start": "vinxi start",
+    "dev:workers": "vite --config vite.workers.config.ts",
+    "build:workers": "vite build --config vite.workers.config.ts && nitro build",
+    "preview:workers": "wrangler dev",
+    "deploy:workers": "wrangler deploy",
+    "typecheck:workers": "tsc -p tsconfig.workers.json --noEmit"
   },
   "dependencies": {
     "@solidjs/router": "^0.15.2",
@@ -14,5 +19,13 @@
     "solid-js": "^1.9.3",
     "tailwindcss": "^3.4.16",
     "vinxi": "^0.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "nitropack": "2.9.7",
+    "typescript": "5.9.3",
+    "vite": "5.4.8",
+    "vite-plugin-solid": "2.10.2",
+    "wrangler": "4.171.0"
   }
 }

@@ -2,6 +2,7 @@
 dist
 .solid
 .output
+.nitro
 .vercel
 .netlify
 .vinxi
